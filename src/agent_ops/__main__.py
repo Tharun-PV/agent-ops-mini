@@ -17,7 +17,9 @@ Override with --store PATH or AGENT_OPS_STORE.
 import argparse
 import json
 import os
+import re
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 from . import __version__
@@ -49,9 +51,36 @@ def _error(msg: str) -> int:
 
 # ---------------------------------------------------------------- cost
 
+_DATE_RE = re.compile(
+    r"^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})?)?$"
+)
+
+
+def _parse_utc_date(raw: str) -> str:
+    """Parse YYYY-MM-DD or YYYY-MM-DDTHH:MM (UTC) into an ISO 8601 UTC string."""
+    value = raw.strip()
+    if not _DATE_RE.fullmatch(value):
+        raise ValueError(f"invalid date {raw!r}")
+    normalized = value[:-1] + "+00:00" if value.endswith("Z") else value
+    dt = datetime.fromisoformat(normalized)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    else:
+        dt = dt.astimezone(timezone.utc)
+    return dt.isoformat()
+
+
 def cmd_cost_log(args) -> int:
     if args.input_tokens < 0 or args.output_tokens < 0:
         return _error("token counts must be >= 0")
+    extra = {}
+    if args.date is not None:
+        try:
+            extra["timestamp"] = _parse_utc_date(args.date)
+        except ValueError:
+            return _error(
+                f"invalid --date {args.date!r}: expected YYYY-MM-DD or YYYY-MM-DDTHH:MM"
+            )
     cost, price_in, price_out, known = cost_mod.compute_cost(
         args.model, args.input_tokens, args.output_tokens,
         price_in=args.price_in, price_out=args.price_out,
@@ -66,6 +95,7 @@ def cmd_cost_log(args) -> int:
         price_out=price_out,
         cost=cost,
         price_unknown=not known,
+        **extra,
     )
     _print_json(record)
     if not known:
@@ -256,6 +286,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Override input price per 1M tokens (USD)")
     p.add_argument("--price-out", type=float, default=None,
                    help="Override output price per 1M tokens (USD)")
+    p.add_argument("--date", default=None,
+                   help="Backdate the call (YYYY-MM-DD or YYYY-MM-DDTHH:MM, UTC)")
     p.set_defaults(func=cmd_cost_log)
     p = cost_sub.add_parser("summary", help="Totals by model.")
     _add_days(p)

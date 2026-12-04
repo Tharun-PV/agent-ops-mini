@@ -79,6 +79,27 @@ def test_cli_cost_negative_tokens_fail(tmp_path):
     assert ">= 0" in r.stderr
 
 
+def test_cli_cost_log_backdate_and_bad_date(tmp_path):
+    r_day = _run(tmp_path, "cost", "log", "--model", "gpt-4o-mini",
+                 "--input-tokens", "100", "--output-tokens", "50",
+                 "--date", "2026-11-29")
+    assert r_day.returncode == 0, r_day.stderr
+    assert _json(r_day.stdout)["timestamp"] == "2026-11-29T00:00:00+00:00"
+
+    r_ts = _run(tmp_path, "cost", "log", "--model", "gpt-4o-mini",
+                "--input-tokens", "100", "--output-tokens", "50",
+                "--date", "2026-11-29T14:30")
+    assert r_ts.returncode == 0, r_ts.stderr
+    assert _json(r_ts.stdout)["timestamp"] == "2026-11-29T14:30:00+00:00"
+
+    for bad in ("2026-13-01", "yesterday", "2026-02-30"):
+        r_bad = _run(tmp_path, "cost", "log", "--model", "gpt-4o-mini",
+                     "--input-tokens", "100", "--output-tokens", "50",
+                     "--date", bad)
+        assert r_bad.returncode == 2
+        assert "--date" in r_bad.stderr
+
+
 def test_cli_cost_summary_filters(tmp_path):
     _run(tmp_path, "cost", "log", "--model", "gpt-4o-mini",
          "--input-tokens", "100", "--output-tokens", "100")
