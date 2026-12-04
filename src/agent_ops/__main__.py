@@ -193,14 +193,13 @@ def cmd_traces_log(args) -> int:
 
 
 def cmd_traces_list(args) -> int:
-    records = [r for r in store_mod.load_all(_store_path(args))
-               if r.get("kind") == "trace"]
-    if args.tool:
-        records = [r for r in records if r.get("tool") == args.tool]
-    if args.status is not None:
-        records = [r for r in records if r.get("status") == args.status]
-    if args.slow is not None:
-        records = [r for r in records if int(r.get("duration_ms", 0)) > args.slow]
+    records = traces_mod.filter_traces(
+        store_mod.load_all(_store_path(args)),
+        tool=args.tool,
+        status=args.status,
+        slow=args.slow,
+        session=args.session,
+    )
     _print_json(records[::-1])
     return 0
 
@@ -311,6 +310,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Only calls with this status")
     p.add_argument("--slow", type=int, default=None,
                    help="Only calls slower than this many ms")
+    p.add_argument("--session", default=None,
+                   help="Only calls from this session")
     p.set_defaults(func=cmd_traces_list)
     p = tr_sub.add_parser("summary", help="Per-tool counts and durations.")
     _add_days(p)

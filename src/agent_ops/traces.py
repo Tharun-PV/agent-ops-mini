@@ -10,8 +10,8 @@ import io
 CSV_COLUMNS = ("timestamp", "session", "tool", "duration_ms", "status")
 
 
-def filter_traces(records, *, tool=None, status=None, slow=None) -> list:
-    """Return trace records matching the optional tool/status/slow filters."""
+def filter_traces(records, *, tool=None, status=None, slow=None, session=None) -> list:
+    """Return trace records matching the optional tool/status/slow/session filters."""
     traces = [r for r in records if r.get("kind") == "trace"]
     if tool is not None:
         traces = [r for r in traces if r.get("tool") == tool]
@@ -19,6 +19,8 @@ def filter_traces(records, *, tool=None, status=None, slow=None) -> list:
         traces = [r for r in traces if r.get("status") == status]
     if slow is not None:
         traces = [r for r in traces if int(r.get("duration_ms", 0)) > slow]
+    if session is not None:
+        traces = [r for r in traces if r.get("session") == session]
     return traces
 
 

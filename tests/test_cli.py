@@ -307,3 +307,35 @@ def test_cli_traces_filter_by_status(tmp_path):
     invalid = _run(tmp_path, "traces", "list", "--status", "failed")
     assert invalid.returncode == 2
     assert "--status" in invalid.stderr and "invalid choice" in invalid.stderr
+
+
+def test_cli_traces_list_session_filter(tmp_path):
+    entries = [
+        ("search", "200", "ok", "checkout-flow"),
+        ("build", "1500", "error", "checkout-flow"),
+        ("build", "2000", "error", "other-session"),
+        ("search", "500", "ok", "checkout-flow"),
+    ]
+    for tool, ms, status, session in entries:
+        logged = _run(
+            tmp_path, "traces", "log", "--tool", tool,
+            "--duration-ms", ms, "--status", status, "--session", session,
+        )
+        assert logged.returncode == 0, logged.stderr
+
+    r = _run(tmp_path, "traces", "list", "--session", "checkout-flow")
+    assert r.returncode == 0, r.stderr
+    rows = _json(r.stdout)
+    assert [row["duration_ms"] for row in rows] == [500, 1500, 200]
+    assert all(row["session"] == "checkout-flow" for row in rows)
+
+    r_combo = _run(
+        tmp_path, "traces", "list", "--session", "checkout-flow",
+        "--tool", "build", "--status", "error", "--slow", "1000",
+    )
+    assert r_combo.returncode == 0, r_combo.stderr
+    combo_rows = _json(r_combo.stdout)
+    assert len(combo_rows) == 1 and combo_rows[0]["duration_ms"] == 1500
+
+    r_all = _run(tmp_path, "traces", "list")
+    assert len(_json(r_all.stdout)) == 4

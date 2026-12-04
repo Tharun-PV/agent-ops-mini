@@ -45,17 +45,19 @@ def test_summarise_ignores_non_trace_records():
 
 def test_filter_traces_by_tool_status_and_slow():
     records = [
-        _record("search", 350, "ok"),
-        _record("build", 4200, "error"),
-        _record("build", 1000, "ok"),
+        _record("search", 350, "ok", session="dev"),
+        _record("build", 4200, "error", session="ci"),
+        _record("build", 1000, "ok", session="ci"),
         {"kind": "cost", "model": "gpt-4o", "cost": 1.0},
     ]
     assert len(traces_mod.filter_traces(records)) == 3
     assert len(traces_mod.filter_traces(records, tool="build")) == 2
     assert len(traces_mod.filter_traces(records, status="error")) == 1
     assert len(traces_mod.filter_traces(records, slow=1000)) == 1
+    assert len(traces_mod.filter_traces(records, session="ci")) == 2
+    assert len(traces_mod.filter_traces(records, session="dev")) == 1
     combined = traces_mod.filter_traces(
-        records, tool="build", status="error", slow=1000)
+        records, tool="build", status="error", slow=1000, session="ci")
     assert len(combined) == 1 and combined[0]["duration_ms"] == 4200
 
 
