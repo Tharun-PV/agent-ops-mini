@@ -124,7 +124,7 @@ def cmd_prompts_save(args) -> int:
 
 def cmd_prompts_list(args) -> int:
     records = store_mod.load_all(_store_path(args))
-    _print_json(prompts_mod.list_names(records, name=args.name))
+    _print_json(prompts_mod.list_names(records, name=args.name, session=args.session))
     return 0
 
 
@@ -279,6 +279,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_prompts_save)
     p = pr_sub.add_parser("list", help="List prompt names and latest versions.")
     p.add_argument("--name", default=None)
+    p.add_argument("--session", default=None,
+                   help="Only prompts whose latest version has this session")
     p.set_defaults(func=cmd_prompts_list)
     p = pr_sub.add_parser("show", help="Print a prompt version's text.")
     p.add_argument("--name", required=True)

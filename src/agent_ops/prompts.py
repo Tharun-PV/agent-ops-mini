@@ -33,9 +33,10 @@ def latest(records, name: str):
     return max(matches, key=lambda r: int(r.get("version", 0)))
 
 
-def list_names(records, name=None) -> list:
+def list_names(records, name=None, session=None) -> list:
     """One row per prompt name: latest version and last-updated time."""
     rows = {}
+    latest_sessions = {}
     for r in records:
         if r.get("kind") != "prompt":
             continue
@@ -50,7 +51,12 @@ def list_names(records, name=None) -> list:
                 "updated": r.get("timestamp", ""),
                 "tag": r.get("tag"),
             }
-    return [rows[k] for k in sorted(rows)]
+            latest_sessions[key] = r.get("session", "default")
+    return [
+        rows[k]
+        for k in sorted(rows)
+        if session is None or latest_sessions[k] == session
+    ]
 
 
 def diff_text(old_text: str, new_text: str, name: str, old_version: int,

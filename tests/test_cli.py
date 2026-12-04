@@ -201,6 +201,31 @@ def test_cli_prompts_diff_identical_versions(tmp_path):
     assert "no differences" in r.stdout
 
 
+def test_cli_prompts_list_session_filter(tmp_path):
+    _run(tmp_path, "prompts", "save", "--name", "moved",
+         "--text", "v1", "--session", "checkout-flow")
+    _run(tmp_path, "prompts", "save", "--name", "moved",
+         "--text", "v2", "--session", "other")
+    _run(tmp_path, "prompts", "save", "--name", "checkout",
+         "--text", "pay", "--session", "checkout-flow")
+    _run(tmp_path, "prompts", "save", "--name", "receipt",
+         "--text", "done", "--session", "checkout-flow")
+
+    r = _run(tmp_path, "prompts", "list", "--session", "checkout-flow")
+    assert r.returncode == 0, r.stderr
+    assert [row["name"] for row in _json(r.stdout)] == ["checkout", "receipt"]
+
+    r_combo = _run(tmp_path, "prompts", "list", "--session", "checkout-flow",
+                   "--name", "checkout")
+    assert r_combo.returncode == 0, r_combo.stderr
+    assert [row["name"] for row in _json(r_combo.stdout)] == ["checkout"]
+
+    r_all = _run(tmp_path, "prompts", "list")
+    assert [row["name"] for row in _json(r_all.stdout)] == [
+        "checkout", "moved", "receipt",
+    ]
+
+
 # ---------------------------------------------------------------- traces
 
 def test_cli_traces_log_list_summary(tmp_path):

@@ -3,9 +3,10 @@
 from agent_ops import prompts as prompts_mod
 
 
-def _record(name, version, text, tag=None):
+def _record(name, version, text, tag=None, session="default"):
     return {"kind": "prompt", "name": name, "version": version,
-            "text": text, "tag": tag, "timestamp": "2026-11-30T00:00:00+00:00"}
+            "text": text, "tag": tag, "session": session,
+            "timestamp": "2026-11-30T00:00:00+00:00"}
 
 
 def test_next_version_starts_at_one_and_increments():
@@ -39,6 +40,21 @@ def test_list_names_filters_by_name():
     records = [_record("greeting", 1, "hi"), _record("farewell", 1, "bye")]
     rows = prompts_mod.list_names(records, name="greeting")
     assert len(rows) == 1 and rows[0]["name"] == "greeting"
+
+
+def test_list_names_filters_by_latest_version_session():
+    records = [
+        _record("greeting", 1, "hi", session="checkout-flow"),
+        _record("greeting", 2, "hello", session="other"),
+        _record("checkout", 1, "pay", session="checkout-flow"),
+        _record("summary", 1, "sum", session="checkout-flow"),
+    ]
+    rows = prompts_mod.list_names(records, session="checkout-flow")
+    assert [r["name"] for r in rows] == ["checkout", "summary"]
+
+    rows_both = prompts_mod.list_names(
+        records, name="checkout", session="checkout-flow")
+    assert [r["name"] for r in rows_both] == ["checkout"]
 
 
 def test_diff_text_marks_changed_lines():
