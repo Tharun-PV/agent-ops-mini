@@ -16,6 +16,7 @@ Override with --store PATH or AGENT_OPS_STORE.
 
 import argparse
 import json
+import math
 import os
 import re
 import sys
@@ -107,9 +108,22 @@ def cmd_cost_log(args) -> int:
 def cmd_cost_summary(args) -> int:
     if args.top is not None and args.top < 1:
         return _error("--top must be a positive integer")
+    if args.budget is not None and (not math.isfinite(args.budget) or args.budget < 0):
+        return _error("--budget must be a finite, non-negative USD amount")
     records = store_mod.load_all(_store_path(args))
-    _print_json(cost_mod.summarise(
-        records, days=args.days, model=args.model, session=args.session, top=args.top))
+    summary = cost_mod.summarise(
+        records, days=args.days, model=args.model, session=args.session, top=args.top)
+    _print_json(summary)
+    if args.budget is None:
+        return 0
+
+    total = summary["total_cost"]
+    if total > args.budget:
+        print(f"warning: total cost ${total:.6f} exceeds budget ${args.budget:.6f} "
+              f"by ${total - args.budget:.6f}", file=sys.stderr)
+        return 1
+    print(f"within budget: total cost ${total:.6f}, budget ${args.budget:.6f}",
+          file=sys.stderr)
     return 0
 
 
@@ -295,6 +309,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--session", default=None)
     p.add_argument("--top", type=int, default=None,
                    help="Show only the N most expensive models, sorted highest first.")
+    p.add_argument("--budget", type=float, metavar="USD",
+                   help="Warn and exit with status 1 if filtered spend exceeds this amount.")
     p.set_defaults(func=cmd_cost_summary)
 
     # prompts

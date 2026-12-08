@@ -131,6 +131,43 @@ def test_cli_cost_summary_top(tmp_path):
     assert "--top must be a positive integer" in r.stderr
 
 
+def test_cli_cost_summary_budget(tmp_path):
+    for model, session, price, date_args in (
+        ("watched", "work", "3", ()),
+        ("other", "work", "9", ()),
+        ("watched", "other", "9", ()),
+        ("watched", "work", "9", ("--date", "2000-01-01")),
+    ):
+        logged = _run(tmp_path, "cost", "log", "--model", model, "--session", session,
+                      "--input-tokens", "1000000", "--output-tokens", "0",
+                      "--price-in", price, "--price-out", "0", *date_args)
+        assert logged.returncode == 0, logged.stderr
+
+    filters = ("--days", "7", "--model", "watched", "--session", "work")
+    baseline = _run(tmp_path, "cost", "summary", *filters)
+    assert baseline.returncode == 0, baseline.stderr
+    assert not baseline.stderr
+    assert _json(baseline.stdout)["total_cost"] == 3.0
+
+    for budget, code, message in (
+        ("4", 0, "within budget"),
+        ("3", 0, "within budget"),
+        ("2", 1, "exceeds budget"),
+    ):
+        result = _run(tmp_path, "cost", "summary", *filters, "--budget", budget)
+        assert result.returncode == code
+        assert result.stdout == baseline.stdout
+        assert message in result.stderr
+
+
+def test_cli_cost_summary_rejects_invalid_budget(tmp_path):
+    for budget in ("-1", "nan", "inf"):
+        result = _run(tmp_path, "cost", "summary", "--budget", budget)
+        assert result.returncode == 2
+        assert not result.stdout
+        assert "finite, non-negative" in result.stderr
+
+
 # ---------------------------------------------------------------- prompts
 
 def test_cli_prompts_full_flow(tmp_path):
